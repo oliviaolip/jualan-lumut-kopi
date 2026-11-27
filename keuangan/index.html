@@ -92,6 +92,16 @@
         <span class="text-xs text-slate-500">Keterangan</span>
         <input id="fKet" type="text" maxlength="200" placeholder="mis. Beli gas, penjualan UHT" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5">
       </label>
+      <div class="grid grid-cols-2 gap-3 min-w-0">
+        <label class="block min-w-0">
+          <span class="text-xs text-slate-500">Jumlah</span>
+          <input id="fQty" type="text" inputmode="numeric" autocomplete="off" placeholder="mis. 6" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 num">
+        </label>
+        <label class="block min-w-0">
+          <span class="text-xs text-slate-500">Harga satuan (Rp)</span>
+          <input id="fHrg" type="number" inputmode="numeric" min="0" step="1" placeholder="0" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 num">
+        </label>
+      </div>
       <label class="block">
         <span class="text-xs text-slate-500">Nominal (Rp)</span>
         <input id="fNom" type="number" inputmode="numeric" min="1" step="1" placeholder="0" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 num">
@@ -140,7 +150,6 @@
 
   <!-- aksi akhir minggu -->
   <section class="mx-4 mt-4 grid grid-cols-1 gap-2.5">
-    <button id="btnTutup" class="rounded-2xl bg-amber-500 text-white py-3.5 font-medium shadow-sm">Hitung Tutup Buku / Alokasi Bibit</button>
     <button id="btnBaru" class="rounded-2xl border border-brand-700 text-brand-700 py-3.5 font-medium">Mulai Minggu Baru / Reset Saldo</button>
   </section>
 
@@ -161,19 +170,6 @@
       <button id="cfgCopy" class="rounded-xl bg-slate-100 py-3 font-medium">Salin link</button>
       <button id="cfgTest" class="rounded-xl bg-slate-100 py-3 font-medium">Uji</button>
       <button id="cfgClose" class="rounded-xl bg-slate-100 py-3 font-medium">Tutup</button>
-    </div>
-  </div>
-</div>
-
-<!-- ===== modal tutup buku ===== -->
-<div id="mTutup" class="hidden fixed inset-0 bg-black/40 z-40">
-  <div class="sheet bg-white w-full max-w-md mx-auto rounded-t-3xl p-5 mt-auto fixed bottom-0">
-    <h2 class="font-semibold text-lg">Tutup Buku Minggu Ini</h2>
-    <div class="mt-3 space-y-1.5 text-sm num" id="tutupRinci"></div>
-    <p class="text-xs text-slate-500 mt-3">Sisa bersih dicatat sebagai baris <b>Bibit</b> di Google Sheets. Kalau dihitung ulang, baris Bibit minggu ini diganti, bukan dobel.</p>
-    <div class="grid grid-cols-2 gap-2 mt-4">
-      <button id="tutupOk" class="rounded-xl bg-amber-500 text-white py-3 font-medium">Catat Bibit</button>
-      <button id="tutupNo" class="rounded-xl bg-slate-100 py-3 font-medium">Batal</button>
     </div>
   </div>
 </div>
@@ -283,7 +279,7 @@
 </div>
 
 <script>
-const APP_V = '15';
+const APP_V = '16';
 const LSK = 'keuanganMingguanUrl';
 const $ = id => document.getElementById(id);
 const rp = n => 'Rp ' + (Number(n) < 0 ? '-' : '') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('id-ID');
@@ -415,7 +411,7 @@ function render() {
 
   // tombol nonaktif hanya saat melihat riwayat minggu lama (BUSY bukan alasan: render terjadi di tengah proses)
   const lama = !!LIHAT;
-  ['btnTutup', 'btnBaru', 'btnAdd'].forEach(id => {
+  ['btnBaru', 'btnAdd'].forEach(id => {
     $(id).disabled = lama;
     $(id).classList.toggle('opacity-40', lama);
   });
@@ -461,7 +457,26 @@ $('fKat').addEventListener('click', e => {
 });
 $('jPeng').addEventListener('click', () => setJenis('Pengeluaran'));
 $('jPen').addEventListener('click', () => setJenis('Pendapatan'));
-$('fNom').addEventListener('input', () => { $('nomHint').textContent = $('fNom').value ? rp($('fNom').value) : ''; });
+function qtyVal() { return Math.max(0, parseInt(String($('fQty').value).replace(/\D/g, '').slice(0, 5), 10) || 0); }
+function hrgVal() { return Math.max(0, Math.round(Number($('fHrg').value) || 0)); }
+function paintNom() {
+  const q = qtyVal(), h = hrgVal(), nom = Math.round(Number($('fNom').value) || 0);
+  $('nomHint').textContent = (q > 0 && h > 0 && nom > 0)
+    ? q + ' × ' + rp(h) + ' = ' + rp(nom)
+    : (nom ? rp(nom) : '');
+}
+function hitungNom() {                     // jumlah x harga satuan mengisi Nominal
+  const q = qtyVal(), h = hrgVal();
+  if (q > 0 && h > 0) $('fNom').value = q * h;
+  paintNom();
+}
+$('fQty').addEventListener('input', e => {
+  const v = e.target.value.replace(/\D/g, '').slice(0, 5);
+  if (v !== e.target.value) e.target.value = v;
+  hitungNom();
+});
+$('fHrg').addEventListener('input', () => hitungNom());
+$('fNom').addEventListener('input', () => paintNom());
 
 $('fTrx').addEventListener('submit', async e => {
   e.preventDefault();
@@ -485,7 +500,7 @@ $('fTrx').addEventListener('submit', async e => {
       }
       $('formMsg').textContent = 'Tersimpan di Sheet: ' + tglID((baris && baris.tanggal) || ts.tanggal || $('fTgl').value) + ' · ' +
         (ts.kategori || KAT) + ' · ' + (JENIS === 'Pendapatan' ? '+' : '−') + rp(nom);
-    $('fKet').value = ''; $('fNom').value = ''; $('nomHint').textContent = '';
+    $('fKet').value = ''; $('fNom').value = ''; $('fQty').value = ''; $('fHrg').value = ''; paintNom();
     $('fTgl').value = ts.tanggal || tgl;   // tanggal tetap seperti yang dipilih, tidak balik ke hari ini
     paintTglForm();
   } else {
@@ -552,26 +567,6 @@ $('eSave').addEventListener('click', async () => {
 });
 
 $('btnRefresh').addEventListener('click', () => load(LIHAT));
-
-/* ---------- tutup buku ---------- */
-$('btnTutup').addEventListener('click', () => {
-  if (!D || BUSY) return;
-  const r = D.ringkasan, k = r.kat || {};
-  const baris = x => k[x] ? '<div class="flex justify-between gap-2 text-[13px]"><span>' + x + ': masuk ' + rp(k[x].pendapatan) +
-    ' · keluar ' + rp(k[x].pengeluaran) + '</span><b>' + rp(k[x].bibit) + '</b></div>' : '';
-  $('tutupRinci').innerHTML =
-    baris('Lumut') + baris('Kopi') +
-    '<div class="flex justify-between gap-2"><span>Pendapatan total</span><span>' + rp(r.pendapatan) + '</span></div>' +
-    '<div class="flex justify-between gap-2"><span>Pengeluaran total</span><span>− ' + rp(r.pengeluaran) + '</span></div>' +
-    '<span class="block border-t border-slate-200 mt-2 pt-2 font-semibold">Sisa bersih (Bibit) <span class="float-right">' + rp(r.bibit) + '</span></span>';
-  $('mTutup').classList.remove('hidden');
-});
-$('tutupNo').addEventListener('click', () => $('mTutup').classList.add('hidden'));
-$('tutupOk').addEventListener('click', async () => {
-  $('mTutup').classList.add('hidden');
-  const j = await kirim({ action: 'tutup' });
-  if (j) banner('Tutup buku tercatat: Bibit ' + rp(j.ringkasan.bibit) + '.', 'warn');
-});
 
 /* ---------- minggu baru ---------- */
 $('btnBaru').addEventListener('click', () => { if (!BUSY) $('mBaru').classList.remove('hidden'); });
