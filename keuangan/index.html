@@ -279,7 +279,7 @@
 </div>
 
 <script>
-const APP_V = '16';
+const APP_V = '17';
 const LSK = 'keuanganMingguanUrl';
 const $ = id => document.getElementById(id);
 const rp = n => 'Rp ' + (Number(n) < 0 ? '-' : '') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('id-ID');
@@ -580,12 +580,25 @@ $('baruOk').addEventListener('click', async () => {
 /* ---------- riwayat ---------- */
 $('btnHistory').addEventListener('click', () => {
   if (!D) return;
-  $('histList').innerHTML = (D.riwayat || []).map(w =>
+  const t = D.total;
+  let ringkas = '';
+  if (t) {
+    const baris = (k, o) => '<div class="text-xs"><b>' + esc(k) + '</b>' +
+      '<div class="text-slate-600 num">Pendapatan ' + rp(o.pendapatan) + ' · Pengeluaran ' + rp(o.pengeluaran) + ' · Bibit ' + rp(o.bibit) + '</div></div>';
+    ringkas = '<div class="rounded-xl bg-brand-50 border border-brand-200 px-3 py-2.5 mb-3 space-y-1.5">' +
+      '<div class="font-medium text-brand-700">Total semua minggu</div>' +
+      Object.keys(t.kat).map(k => baris(k, t.kat[k])).join('') +
+      '<div class="border-t border-brand-200 pt-1.5">' + baris('Semua menu', t) + '</div></div>';
+  } else {
+    ringkas = '<p class="text-xs text-amber-800 bg-amber-100 rounded-xl px-3 py-2 mb-3">Total semua minggu belum tampil: Code.gs di Apps Script masih versi lama. Tempel Code.gs v14 → Ctrl+S → Deploy → Manage deployments → pensil → New version → Deploy.</p>';
+  }
+  const daftar = (D.riwayat || []).map(w =>
     '<button data-mgg="' + esc(w.kunci) + '" class="w-full text-left rounded-xl border border-slate-200 px-3 py-2.5 ' +
     (w.status === 'aktif' ? 'bg-brand-50 border-brand-600' : '') + '">' +
     '<div class="font-medium">' + esc(w.label) + ' <span class="text-[11px] text-slate-500">' + (w.status === 'aktif' ? '· berjalan' : '· selesai') + '</span></div>' +
     '<div class="text-xs text-slate-500">Bibit: ' + (w.bibit == null ? '—' : rp(w.bibit)) + '</div></button>'
   ).join('') || '<p class="text-slate-400">Belum ada riwayat.</p>';
+  $('histList').innerHTML = ringkas + daftar;
   $('mHist').classList.remove('hidden');
 });
 $('histClose').addEventListener('click', () => $('mHist').classList.add('hidden'));
