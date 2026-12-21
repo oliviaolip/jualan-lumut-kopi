@@ -279,7 +279,7 @@
 </div>
 
 <script>
-const APP_V = '17';
+const APP_V = '18';
 const LSK = 'keuanganMingguanUrl';
 const $ = id => document.getElementById(id);
 const rp = n => 'Rp ' + (Number(n) < 0 ? '-' : '') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('id-ID');
@@ -583,8 +583,14 @@ $('btnHistory').addEventListener('click', () => {
   const t = D.total;
   let ringkas = '';
   if (t) {
-    const baris = (k, o) => '<div class="text-xs"><b>' + esc(k) + '</b>' +
-      '<div class="text-slate-600 num">Pendapatan ' + rp(o.pendapatan) + ' · Pengeluaran ' + rp(o.pengeluaran) + ' · Bibit ' + rp(o.bibit) + '</div></div>';
+    const baris = (k, o) => {
+      const q = o.qty && Object.keys(o.qty).length
+        ? '<div class="text-[11px] text-slate-500 mt-0.5">' + Object.keys(o.qty).sort((a, b) => o.qty[b] - o.qty[a])
+            .map(n => esc(n) + ': ' + o.qty[n] + ' pcs').join(' · ') + '</div>'
+        : '';
+      return '<div class="text-xs"><b>' + esc(k) + '</b>' +
+        '<div class="text-slate-600 num">Pendapatan ' + rp(o.pendapatan) + ' · Pengeluaran ' + rp(o.pengeluaran) + ' · Bibit ' + rp(o.bibit) + '</div>' + q + '</div>';
+    };
     ringkas = '<div class="rounded-xl bg-brand-50 border border-brand-200 px-3 py-2.5 mb-3 space-y-1.5">' +
       '<div class="font-medium text-brand-700">Total semua minggu</div>' +
       Object.keys(t.kat).map(k => baris(k, t.kat[k])).join('') +
